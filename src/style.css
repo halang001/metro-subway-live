@@ -6,3 +6,8 @@
 .line-filter-wrap select option{background:#fff;color:#172033}
 .line-coverage-note{grid-column:1/-1;color:#91a5c2;font-size:11px;line-height:1.6}
 @media(max-width:650px){.line-filter-wrap{grid-template-columns:1fr;gap:8px}.line-filter-wrap select{width:100%}}
+
+.api-test-result{margin-top:12px;padding:12px;border-radius:10px;background:#f1f5f9;color:#334155;font-size:12px;line-height:1.65;white-space:normal}
+.api-test-result[data-state="success"]{background:#ecfdf5;color:#065f46}
+.api-test-result[data-state="error"]{background:#fef2f2;color:#991b1b}
+#test-api:disabled{opacity:.55;cursor:wait}
