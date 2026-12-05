@@ -20,3 +20,42 @@ refreshButton.addEventListener("click",fetchAllArrivals);
 $("#settings-open").addEventListener("click",()=>{$("#api-key").value=localStorage.getItem("metroSeoulApiKey")||"";settingsDialog.showModal();});
 $("#save-key").addEventListener("click",()=>{const key=$("#api-key").value.trim();if(key)localStorage.setItem("metroSeoulApiKey",key);else localStorage.removeItem("metroSeoulApiKey");settingsDialog.close();cachedArrivals=[];fetchAllArrivals();});
 $("#clear-key").addEventListener("click",()=>{localStorage.removeItem("metroSeoulApiKey");cachedArrivals=[];$("#api-key").value="";});
+
+async function testSeoulApi() {
+  const key = $("#api-key").value.trim() || localStorage.getItem("metroSeoulApiKey") || "";
+  const output = $("#api-test-result");
+  const button = $("#test-api");
+  if (!key) {
+    output.textContent = "먼저 서울시 인증키를 입력하거나 저장해 주세요.";
+    return;
+  }
+  button.disabled = true;
+  output.textContent = "서울역 및 광명역 응답을 확인하고 있습니다...";
+  const checkStation = async (station) => {
+    const url = `${API_BASE}/${encodeURIComponent(key)}/json/realtimeStationArrival/1/20/${encodeURIComponent(station)}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${station}: HTTP ${response.status}`);
+    const data = await response.json();
+    const result = data.RESULT || data.result;
+    const code = result?.CODE || result?.code;
+    if (code && code !== "INFO-000" && code !== "INFO-200") {
+      throw new Error(`${station}: ${result?.MESSAGE || result?.message || code}`);
+    }
+    return { count: (data.realtimeArrivalList || []).length, code: code || "INFO-000" };
+  };
+  try {
+    const [seoul, gwangmyeong] = await Promise.all([
+      checkStation("서울"),
+      checkStation("광명")
+    ]);
+    output.textContent =
+      `서울역: 정상 응답(${seoul.count}건) · 광명역: ${gwangmyeong.count ? `응답 ${gwangmyeong.count}건` : "도착정보 없음"} · 서울시 API의 공식 공간 범위는 서울시이므로 광명 등 서울 외 구간은 미제공 대상입니다. 이 테스트는 서울시 API 연결만 검증하며, 수도권 외부 API 연결 성공을 의미하지 않습니다.`;
+    output.dataset.state = "success";
+  } catch (error) {
+    output.textContent = `연결 실패: ${error.message}. 인증키 승인 상태와 브라우저 네트워크를 확인해 주세요.`;
+    output.dataset.state = "error";
+  } finally {
+    button.disabled = false;
+  }
+}
+$("#test-api").addEventListener("click", testSeoulApi);
