@@ -2,6 +2,7 @@ const API_BASE = "https://swopenAPI.seoul.go.kr/api/subway";
 const $ = (selector) => document.querySelector(selector);
 const form = $("#search-form");
 const stationInput = $("#station-input");
+const lineFilter = $("#line-filter");
 const statusPanel = $("#status");
 const arrivalList = $("#arrival-list");
 const resultTitle = $("#result-title");
@@ -36,16 +37,23 @@ function arrivalLabel(item) {
   return item.arvlMsg2 || "도착 정보 확인";
 }
 function renderArrivals(items) {
+  const selectedLine = lineFilter.value;
+  const visibleItems = selectedLine === "all"
+    ? items
+    : items.filter((item) => String(item.subwayId) === selectedLine);
+
   arrivalList.innerHTML = "";
-  if (!items?.length) {
-    showStatus("표시할 도착 정보가 없습니다", "운행 정보가 없거나 해당 역의 데이터가 아직 도착하지 않았습니다.", "ⓘ");
+  if (!visibleItems?.length) {
+    const selectedName = selectedLine === "all" ? "" : ` 선택한 ${lineNames[selectedLine] || "노선"}의`;
+    showStatus("표시할 도착 정보가 없습니다", `${selectedName} 도착정보가 없거나, 해당 역 구간이 서울시 실시간 API 제공 범위 밖일 수 있습니다.`, "ⓘ");
     return;
   }
   statusPanel.hidden = true;
-  for (const item of items) {
+  for (const item of visibleItems) {
     const line = lineNames[item.subwayId] || item.trainLineNm?.split(" - ")[0] || "수도권 전철";
     const destination = item.trainLineNm || item.bstatnNm || item.arvlMsg3 || "행선지 정보 없음";
-    const detail = [item.arvlMsg2, item.btrainSttus, item.updnLine, item.recptnDt ? `정보 생성 ${item.recptnDt}` : ""].filter(Boolean).join(" · ");
+    const direction = item.updnLine === "0" ? "상행·내선" : item.updnLine === "1" ? "하행·외선" : "";
+    const detail = [direction, item.arvlMsg2, item.btrainSttus, item.recptnDt ? `정보 생성 ${item.recptnDt}` : ""].filter(Boolean).join(" · ");
     const card = document.createElement("article");
     card.className = "arrival-card";
     card.innerHTML = `
@@ -73,7 +81,7 @@ async function fetchArrivals(station) {
 
   showStatus("도착 정보를 불러오는 중입니다", "서울시 교통정보 시스템에 연결하고 있습니다.", "⏳");
   try {
-    const url = `${API_BASE}/${encodeURIComponent(key)}/json/realtimeStationArrival/1/30/${encodeURIComponent(station)}`;
+    const url = `${API_BASE}/${encodeURIComponent(key)}/json/realtimeStationArrival/1/100/${encodeURIComponent(station)}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error(`API 요청 오류 (${response.status})`);
     const data = await response.json();
@@ -116,6 +124,9 @@ document.querySelectorAll("[data-station]").forEach((button) => {
     stationInput.value = button.dataset.station;
     fetchArrivals(button.dataset.station);
   });
+});
+lineFilter.addEventListener("change", () => {
+  if (currentStation) fetchArrivals(currentStation);
 });
 refreshButton.addEventListener("click", () => currentStation && fetchArrivals(currentStation));
 $("#settings-open").addEventListener("click", () => {
