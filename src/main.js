@@ -10,13 +10,14 @@ const updatedAt = $("#updated-at");
 const settingsDialog = $("#settings-dialog");
 let currentStation = "";
 let refreshTimer = null;
+let requestSequence = 0;
 
 const lineNames = {
   "1001":"1호선","1002":"2호선","1003":"3호선","1004":"4호선",
   "1005":"5호선","1006":"6호선","1007":"7호선","1008":"8호선",
-  "1009":"9호선","1063":"경의중앙선","1065":"공항철도","1067":"경춘선",
-  "1075":"수인분당선","1077":"신분당선","1092":"우이신설선","1093":"서해선",
-  "1094":"신림선"
+  "1009":"9호선","1061":"중앙선","1063":"경의중앙선","1065":"공항철도",
+  "1067":"경춘선","1075":"수인분당선","1077":"신분당선","1081":"경강선",
+  "1032":"GTX-A","1092":"우이신설선","1093":"서해선","1094":"신림선"
 };
 
 function showStatus(title, message, icon = "🚇") {
@@ -43,8 +44,8 @@ function renderArrivals(items) {
   statusPanel.hidden = true;
   for (const item of items) {
     const line = lineNames[item.subwayId] || item.trainLineNm?.split(" - ")[0] || "수도권 전철";
-    const destination = item.trainLineNm || item.arvlMsg3 || "행선지 정보 없음";
-    const detail = [item.arvlMsg2, item.btrainSttus, item.recptnDt ? `정보 생성 ${item.recptnDt}` : ""].filter(Boolean).join(" · ");
+    const destination = item.trainLineNm || item.bstatnNm || item.arvlMsg3 || "행선지 정보 없음";
+    const detail = [item.arvlMsg2, item.btrainSttus, item.updnLine, item.recptnDt ? `정보 생성 ${item.recptnDt}` : ""].filter(Boolean).join(" · ");
     const card = document.createElement("article");
     card.className = "arrival-card";
     card.innerHTML = `
@@ -56,33 +57,52 @@ function renderArrivals(items) {
 }
 async function fetchArrivals(station) {
   const key = localStorage.getItem("metroSeoulApiKey") || "sample";
+  const isSample = key === "sample";
+  const sequence = ++requestSequence;
   currentStation = station;
   resultTitle.textContent = `${station}역 도착 정보`;
   refreshButton.disabled = true;
   showStatus("도착 정보를 불러오는 중입니다", "서울시 교통정보 시스템에 연결하고 있습니다.", "⏳");
+
+  if (isSample && station !== "서울") {
+    showStatus("인증키가 필요합니다", "샘플 키는 서울역만 조회할 수 있습니다. 다른 역을 조회하려면 설정에서 서울 열린데이터광장 인증키를 등록해 주세요.", "🔑");
+    refreshButton.disabled = false;
+    clearInterval(refreshTimer);
+    return;
+  }
+
   try {
-    const url = `${API_BASE}/${encodeURIComponent(key)}/json/realtimeStationArrival/0/30/${encodeURIComponent(station)}`;
+    const endIndex = isSample ? 5 : 30;
+    const url = `${API_BASE}/${encodeURIComponent(key)}/json/realtimeStationArrival/1/${endIndex}/${encodeURIComponent(station)}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error(`API 요청 오류 (${response.status})`);
     const data = await response.json();
-    if (data.errorMessage) {
-      const message = data.errorMessage.message || "API 응답 오류";
-      if (data.errorMessage.code === "INFO-200" || data.errorMessage.code === "INFO-000") {
-        renderArrivals([]);
-      } else {
-        throw new Error(message);
-      }
+    if (sequence !== requestSequence) return;
+
+    const result = data.RESULT || data.result || data.errorMessage;
+    const resultCode = result?.CODE || result?.code;
+    const resultMessage = result?.MESSAGE || result?.message;
+    if (resultCode && resultCode !== "INFO-000") {
+      if (resultCode === "INFO-200") renderArrivals([]);
+      else if (resultCode === "INFO-100") throw new Error("인증키가 유효하지 않습니다. 설정에서 키를 확인해 주세요.");
+      else if (resultCode === "ERROR-335" && isSample) throw new Error("샘플 키는 서울역만 조회할 수 있습니다.");
+      else throw new Error(resultMessage || `API 오류 (${resultCode})`);
     } else {
       renderArrivals(data.realtimeArrivalList || []);
     }
+
     updatedAt.textContent = `마지막 조회: ${new Date().toLocaleTimeString("ko-KR")}`;
     refreshButton.disabled = false;
     clearInterval(refreshTimer);
-    refreshTimer = setInterval(() => fetchArrivals(currentStation), 30000);
+    refreshTimer = setInterval(() => {
+      if (currentStation) fetchArrivals(currentStation);
+    }, 30000);
   } catch (error) {
+    if (sequence !== requestSequence) return;
     arrivalList.innerHTML = "";
-    showStatus("실시간 정보를 가져오지 못했습니다", `${error.message}. 인증키 설정과 역 이름을 확인해 주세요.`, "⚠️");
+    showStatus("실시간 정보를 가져오지 못했습니다", `${error.message}. 잠시 후 다시 시도하거나 인증키 설정을 확인해 주세요.`, "⚠️");
     refreshButton.disabled = false;
+    clearInterval(refreshTimer);
   }
 }
 form.addEventListener("submit", (event) => {
