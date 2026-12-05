@@ -29,10 +29,16 @@ npm install
 npm run dev
 ```
 
+## 서울시 전체역 실시간 API 설정
+
+서울 열린데이터광장의 `OA-15799` 일괄 API를 사용하도록 구현했습니다. 이 API는 서울시 전체 역의 실시간 도착정보를 제공하며, 호출 형식은 `realtimeStationArrival/ALL/{START_INDEX}/{END_INDEX}`입니다. 응답 건수가 많으면 1,000건 단위로 페이지를 나누어 요청합니다. [공식 API 명세](https://data.seoul.go.kr/dataList/OA-15799/A/1/datasetView.do)
+
+**공간 범위 주의:** 공식 데이터 설명상 공간 범위는 서울시이며, 서울시 외 역 구간은 제공되지 않습니다. 따라서 현재 일괄 API 연결만으로 수인분당선·경강선·서해선 등의 서울 외 구간 실시간 도착정보까지 지원한다고 볼 수 없습니다.
+
 ## 서울시 실시간 API 설정
 
 1. [서울 열린데이터광장](https://data.seoul.go.kr/)에서 인증키를 발급받습니다.
-2. [서울시 지하철 실시간 도착정보(OA-12764)](https://data.seoul.go.kr/dataList/OA-12764/F/1/datasetView.do)를 확인합니다.
+2. [서울시 지하철 실시간 도착정보(일괄, OA-15799)](https://data.seoul.go.kr/dataList/OA-15799/A/1/datasetView.do)를 확인합니다.
 3. 웹사이트 우측 상단 설정(⚙)에서 인증키를 입력하고 저장합니다.
 
 현재 키는 개인 개발·테스트를 위해 브라우저 로컬 저장소에 저장됩니다. 공개 배포 시에는 키를 서버 환경변수로 옮기고 서버 측 프록시를 구성해야 합니다.
