@@ -56,24 +56,24 @@ function renderArrivals(items) {
   }
 }
 async function fetchArrivals(station) {
-  const key = localStorage.getItem("metroSeoulApiKey") || "sample";
-  const isSample = key === "sample";
+  const key = localStorage.getItem("metroSeoulApiKey") || "";
   const sequence = ++requestSequence;
   currentStation = station;
   resultTitle.textContent = `${station}역 도착 정보`;
   refreshButton.disabled = true;
-  showStatus("도착 정보를 불러오는 중입니다", "서울시 교통정보 시스템에 연결하고 있습니다.", "⏳");
+  clearInterval(refreshTimer);
+  arrivalList.innerHTML = "";
 
-  if (isSample && station !== "서울") {
-    showStatus("인증키가 필요합니다", "샘플 키는 서울역만 조회할 수 있습니다. 다른 역을 조회하려면 설정에서 서울 열린데이터광장 인증키를 등록해 주세요.", "🔑");
+  if (!key) {
+    showStatus("실시간 API 인증키를 등록해 주세요", "우측 상단 ⚙ 설정에서 서울 열린데이터광장 인증키를 입력하면 실제 도착 정보를 조회할 수 있습니다.", "🔑");
     refreshButton.disabled = false;
-    clearInterval(refreshTimer);
+    settingsDialog.showModal();
     return;
   }
 
+  showStatus("도착 정보를 불러오는 중입니다", "서울시 교통정보 시스템에 연결하고 있습니다.", "⏳");
   try {
-    const endIndex = isSample ? 5 : 30;
-    const url = `${API_BASE}/${encodeURIComponent(key)}/json/realtimeStationArrival/1/${endIndex}/${encodeURIComponent(station)}`;
+    const url = `${API_BASE}/${encodeURIComponent(key)}/json/realtimeStationArrival/1/30/${encodeURIComponent(station)}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error(`API 요청 오류 (${response.status})`);
     const data = await response.json();
@@ -85,7 +85,6 @@ async function fetchArrivals(station) {
     if (resultCode && resultCode !== "INFO-000") {
       if (resultCode === "INFO-200") renderArrivals([]);
       else if (resultCode === "INFO-100") throw new Error("인증키가 유효하지 않습니다. 설정에서 키를 확인해 주세요.");
-      else if (resultCode === "ERROR-335" && isSample) throw new Error("샘플 키는 서울역만 조회할 수 있습니다.");
       else throw new Error(resultMessage || `API 오류 (${resultCode})`);
     } else {
       renderArrivals(data.realtimeArrivalList || []);
@@ -93,7 +92,6 @@ async function fetchArrivals(station) {
 
     updatedAt.textContent = `마지막 조회: ${new Date().toLocaleTimeString("ko-KR")}`;
     refreshButton.disabled = false;
-    clearInterval(refreshTimer);
     refreshTimer = setInterval(() => {
       if (currentStation) fetchArrivals(currentStation);
     }, 30000);
@@ -102,7 +100,6 @@ async function fetchArrivals(station) {
     arrivalList.innerHTML = "";
     showStatus("실시간 정보를 가져오지 못했습니다", `${error.message}. 잠시 후 다시 시도하거나 인증키 설정을 확인해 주세요.`, "⚠️");
     refreshButton.disabled = false;
-    clearInterval(refreshTimer);
   }
 }
 form.addEventListener("submit", (event) => {
