@@ -29,6 +29,7 @@ const refreshButton = $("#refresh-button");
 const updatedAt = $("#updated-at");
 const settingsDialog = $("#settings-dialog");
 const apiKeyInput = $("#api-key");
+const airportApiKeyInput = $("#airport-api-key");
 const apiTestResult = $("#api-test-result");
 const apiTestButton = $("#test-api");
 
@@ -417,6 +418,9 @@ refreshButton.addEventListener("click", fetchAllArrivals);
 
 $("#settings-open").addEventListener("click", () => {
   apiKeyInput.value = localStorage.getItem(API_KEY_STORAGE) || "";
+  airportApiKeyInput.value =
+    localStorage.getItem(AIRPORT_API_KEY_STORAGE) || "";
+
   settingsDialog.showModal();
 });
 
