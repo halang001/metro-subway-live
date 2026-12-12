@@ -95,7 +95,14 @@
     <div class="dialog-body">
       <label for="api-key">서울시 열린데이터광장 인증키 (서울시 구간)</label>
       <input id="api-key" type="password" placeholder="발급받은 인증키 입력" autocomplete="off" />
-      <p>인증키는 이 브라우저의 로컬 저장소에 저장됩니다. 공개 저장소나 코드에 인증키를 입력하지 마세요. 브라우저에 저장하는 방식은 개인 테스트용이며 공개 서비스에서는 서버 프록시를 사용해야 합니다.</p>
+      <label for="airport-api-key">인천공항 공항철도 API 인증키</label>
+<input
+  id="airport-api-key"
+  type="password"
+  placeholder="공항철도 API 인증키 입력"
+  autocomplete="off"
+/>
+      <p>인증키는 이 브라우저의 로컬 저장소에 저장됩니다. 공개 저장소나 코드에 인증키를 입력하지 마세요. GitHub Pages에서는 브라우저에서 직접 API에 연결하며, 인증키가 요청 과정에서 노출될 수 있습니다.</p>
       <a href="https://data.seoul.go.kr/" target="_blank" rel="noreferrer">서울 열린데이터광장에서 인증키 발급 ↗</a>
       <div class="dialog-actions">
         <button id="test-api" type="button" class="secondary-button">API 연결 테스트</button>
