@@ -57,3 +57,13 @@ npm run dev
 - Vanilla JavaScript
 - CSS
 - Seoul Open Data Plaza Subway Arrival API
+
+## 운영기관별 데이터 연동 설계
+
+현재 실시간 도착정보 어댑터는 서울시 OA-15799 하나입니다.
+
+운영기관별 API를 무리하게 동일시하지 않도록 `src/provider-registry.js`에 제공기관 상태와 공통 정규화 형식을 추가했습니다.
+
+공식 실시간 도착정보 API의 명세와 이용 조건이 확인된 기관만 `active`로 전환합니다.
+
+조사 결과는 [`docs/realtime-data-sources.md`](docs/realtime-data-sources.md)에 정리했습니다.
