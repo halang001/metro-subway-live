@@ -447,10 +447,15 @@ $("#save-key").addEventListener("click", () => {
 
 $("#clear-key").addEventListener("click", () => {
   localStorage.removeItem(API_KEY_STORAGE);
-  cachedArrivals = [];
-  apiKeyInput.value = "";
+  localStorage.removeItem(AIRPORT_API_KEY_STORAGE);
 
-  apiTestResult.textContent = "저장된 인증키를 삭제했습니다.";
+  cachedArrivals = [];
+
+  apiKeyInput.value = "";
+  airportApiKeyInput.value = "";
+
+  apiTestResult.textContent =
+    "서울시와 공항철도 인증키를 모두 삭제했습니다.";
   apiTestResult.dataset.state = "";
 });
 
