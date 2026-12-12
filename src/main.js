@@ -8,7 +8,13 @@ const SEOUL_PROVIDER = PROVIDERS.seoulOpenData;
 
 const API_BASE = "https://swopenAPI.seoul.go.kr/api/subway";
 const API_KEY_STORAGE = "metroSeoulApiKey";
+
+const AIRPORT_API_BASE =
+  "https://apis.data.go.kr/B551177/AirportRailroadOperationInfo/getAirportRailroad";
+const AIRPORT_API_KEY_STORAGE = "metroAirportRailroadApiKey";
+
 const REFRESH_INTERVAL = 60_000;
+const AIRPORT_REFRESH_INTERVAL = 180_000;
 const PAGE_SIZE = 1000;
 
 const $ = (selector) => document.querySelector(selector);
