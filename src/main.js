@@ -1,4 +1,3 @@
-
 import {
   PROVIDERS,
   normalizeArrival
@@ -113,6 +112,7 @@ function getArrivalStatus(message) {
 
   if (text.includes("도착")) return "arrived";
   if (text.includes("출발")) return "departed";
+
   if (
     text.includes("진입") ||
     text.includes("접근") ||
@@ -418,6 +418,7 @@ refreshButton.addEventListener("click", fetchAllArrivals);
 
 $("#settings-open").addEventListener("click", () => {
   apiKeyInput.value = localStorage.getItem(API_KEY_STORAGE) || "";
+
   airportApiKeyInput.value =
     localStorage.getItem(AIRPORT_API_KEY_STORAGE) || "";
 
@@ -456,6 +457,7 @@ $("#clear-key").addEventListener("click", () => {
 
   apiTestResult.textContent =
     "서울시와 공항철도 인증키를 모두 삭제했습니다.";
+
   apiTestResult.dataset.state = "";
 });
 
@@ -500,8 +502,10 @@ async function requestAirportRailroad(trainClsf) {
 
 async function testAirportRailroadApi() {
   apiTestButton.disabled = true;
+
   apiTestResult.textContent =
     "공항철도 일반열차와 직통열차 API에 연결하고 있습니다...";
+
   apiTestResult.dataset.state = "";
 
   try {
@@ -510,25 +514,31 @@ async function testAirportRailroadApi() {
       requestAirportRailroad("Dirc")
     ]);
 
+    console.log("일반열차 API 응답:", commuter);
+    console.log("직통열차 API 응답:", express);
+
     const commuterCode = commuter.response?.header?.resultCode;
     const expressCode = express.response?.header?.resultCode;
+
     if (commuterCode !== "00" || expressCode !== "00") {
-  throw new Error(
-    `일반열차: ${commuter.response?.header?.resultMsg || "응답 오류"} / ` +
-    `직통열차: ${express.response?.header?.resultMsg || "응답 오류"}`
-  );
-}
+      throw new Error(
+        `일반열차: ${commuter.response?.header?.resultMsg || "응답 오류"} / ` +
+        `직통열차: ${express.response?.header?.resultMsg || "응답 오류"}`
+      );
+    }
 
     apiTestResult.textContent =
       `일반열차 응답코드: ${commuterCode ?? "확인 필요"} · ` +
       `직통열차 응답코드: ${expressCode ?? "확인 필요"}`;
 
     apiTestResult.dataset.state = "success";
+
   } catch (error) {
     apiTestResult.textContent =
       `공항철도 연결 실패: ${error.message}`;
 
     apiTestResult.dataset.state = "error";
+
   } finally {
     apiTestButton.disabled = false;
   }
@@ -543,17 +553,21 @@ async function testSeoulApi() {
   if (!key) {
     apiTestResult.textContent =
       "먼저 서울시 인증키를 입력하거나 저장해 주세요.";
+
     apiTestResult.dataset.state = "error";
     return;
   }
 
   apiTestButton.disabled = true;
+
   apiTestResult.textContent =
     "서울시 전체 조회 API에 연결하고 있습니다...";
+
   apiTestResult.dataset.state = "";
 
   try {
     const data = await requestArrivalPage(key, 1, 20);
+
     const items = data.realtimeArrivalList || [];
     const total = Number(data.list_total_count || items.length);
 
@@ -562,12 +576,14 @@ async function testSeoulApi() {
       "이 테스트는 서울시 API 연결만 확인하며, 수도권 전체 역의 제공 여부를 확인하는 테스트는 아닙니다.";
 
     apiTestResult.dataset.state = "success";
+
   } catch (error) {
     apiTestResult.textContent =
       `연결 실패: ${error.message || "요청 중 오류가 발생했습니다."} ` +
       "인증키 승인 상태와 브라우저 네트워크를 확인해 주세요.";
 
     apiTestResult.dataset.state = "error";
+
   } finally {
     apiTestButton.disabled = false;
   }
