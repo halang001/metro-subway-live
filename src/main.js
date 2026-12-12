@@ -459,6 +459,81 @@ $("#clear-key").addEventListener("click", () => {
   apiTestResult.dataset.state = "";
 });
 
+function getTodayDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  return `${year}${month}${day}`;
+}
+
+async function requestAirportRailroad(trainClsf) {
+  const key =
+    airportApiKeyInput.value.trim() ||
+    localStorage.getItem(AIRPORT_API_KEY_STORAGE) ||
+    "";
+
+  if (!key) {
+    throw new Error("공항철도 인증키를 입력해 주세요.");
+  }
+
+  const params = new URLSearchParams({
+    serviceKey: key,
+    trainClsf,
+    drvDt: getTodayDate(),
+    pageNo: "1",
+    numOfRows: "10",
+    type: "json"
+  });
+
+  const response = await fetch(
+    `${AIRPORT_API_BASE}?${params.toString()}`
+  );
+
+  if (!response.ok) {
+    throw new Error(`공항철도 API 오류 (HTTP ${response.status})`);
+  }
+
+  return await response.json();
+}
+
+async function testAirportRailroadApi() {
+  apiTestButton.disabled = true;
+  apiTestResult.textContent =
+    "공항철도 일반열차와 직통열차 API에 연결하고 있습니다...";
+  apiTestResult.dataset.state = "";
+
+  try {
+    const [commuter, express] = await Promise.all([
+      requestAirportRailroad("Comm"),
+      requestAirportRailroad("Dirc")
+    ]);
+
+    const commuterCode = commuter.response?.header?.resultCode;
+    const expressCode = express.response?.header?.resultCode;
+    if (commuterCode !== "00" || expressCode !== "00") {
+  throw new Error(
+    `일반열차: ${commuter.response?.header?.resultMsg || "응답 오류"} / ` +
+    `직통열차: ${express.response?.header?.resultMsg || "응답 오류"}`
+  );
+}
+
+    apiTestResult.textContent =
+      `일반열차 응답코드: ${commuterCode ?? "확인 필요"} · ` +
+      `직통열차 응답코드: ${expressCode ?? "확인 필요"}`;
+
+    apiTestResult.dataset.state = "success";
+  } catch (error) {
+    apiTestResult.textContent =
+      `공항철도 연결 실패: ${error.message}`;
+
+    apiTestResult.dataset.state = "error";
+  } finally {
+    apiTestButton.disabled = false;
+  }
+}
+
 async function testSeoulApi() {
   const key =
     apiKeyInput.value.trim() ||
@@ -498,4 +573,4 @@ async function testSeoulApi() {
   }
 }
 
-apiTestButton.addEventListener("click", testSeoulApi);
+apiTestButton.addEventListener("click", testAirportRailroadApi);
