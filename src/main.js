@@ -1,3 +1,11 @@
+
+import {
+  PROVIDERS,
+  normalizeArrival
+} from "./provider-registry.js";
+
+const SEOUL_PROVIDER = PROVIDERS.seoulOpenData;
+
 const API_BASE = "https://swopenAPI.seoul.go.kr/api/subway";
 const API_KEY_STORAGE = "metroSeoulApiKey";
 const REFRESH_INTERVAL = 60_000;
@@ -90,16 +98,65 @@ function lineName(item) {
   );
 }
 
-function arrivalLabel(item) {
-  const seconds = Number(item.barvlDt);
+/**
+ * 서울시 API의 운행 상태 메시지를 공통 상태로 변환합니다.
+ */
+function getArrivalStatus(message) {
+  const text = String(message || "");
 
-  if (Number.isFinite(seconds) && seconds >= 0) {
+  if (text.includes("도착")) return "arrived";
+  if (text.includes("출발")) return "departed";
+  if (
+    text.includes("진입") ||
+    text.includes("접근") ||
+    text.includes("전역")
+  ) {
+    return "approaching";
+  }
+
+  return "unknown";
+}
+
+/**
+ * 서울시 API 응답을 공통 도착정보 형식으로 변환합니다.
+ */
+function normalizeSeoulArrival(item) {
+  const direction =
+    item.updnLine === "0"
+      ? "up"
+      : item.updnLine === "1"
+        ? "down"
+        : "unknown";
+
+  const normalized = normalizeArrival({
+    providerId: SEOUL_PROVIDER.id,
+    stationName: item.statnNm || "",
+    lineName: lineName(item),
+    direction,
+    destination: item.bstatnNm || "",
+    trainNumber: item.btrainNo || item.trainNo || null,
+    arrivalSeconds: item.barvlDt,
+    arrivalMessage: item.arvlMsg2 || "도착 정보 확인",
+    status: getArrivalStatus(item.arvlMsg2),
+    observedAt: item.recptnDt || null
+  });
+
+  return {
+    ...item,
+    normalized
+  };
+}
+
+function arrivalLabel(item) {
+  const seconds = item.normalized?.arrivalSeconds;
+
+  if (seconds !== null && seconds !== undefined) {
     if (seconds < 60) return "곧 도착";
 
     return `${Math.floor(seconds / 60)}분 ${seconds % 60}초 후`;
   }
 
-  return item.arvlMsg2 || "도착 정보 확인";
+  return item.normalized?.arrivalMessage || "도착 정보 확인";
 }
 
 function updateStationCatalog(items) {
@@ -152,37 +209,46 @@ function renderArrivals() {
 
   visible.sort((a, b) => {
     const lineComparison = lineName(a).localeCompare(lineName(b), "ko");
+
     if (lineComparison !== 0) return lineComparison;
 
-    return Number(a.barvlDt || 999999) - Number(b.barvlDt || 999999);
+    const aSeconds = a.normalized?.arrivalSeconds ?? 999999;
+    const bSeconds = b.normalized?.arrivalSeconds ?? 999999;
+
+    return aSeconds - bSeconds;
   });
 
   for (const item of visible) {
+    const arrival = item.normalized;
+
     const direction =
-      item.updnLine === "0"
+      arrival.direction === "up"
         ? "상행·내선"
-        : item.updnLine === "1"
+        : arrival.direction === "down"
           ? "하행·외선"
           : "";
 
     const detail = [
       direction,
-      item.arvlMsg2,
+      arrival.arrivalMessage,
       item.btrainSttus,
-      item.trainNo ? `열차 ${item.trainNo}` : ""
+      arrival.trainNumber ? `열차 ${arrival.trainNumber}` : ""
     ].filter(Boolean).join(" · ");
+
+    const destination =
+      arrival.destination || "행선지 정보 없음";
 
     const card = document.createElement("article");
     card.className = "arrival-card";
 
     card.innerHTML = `
       <div>
-        <span class="line-tag">${safeText(lineName(item))}</span>
+        <span class="line-tag">${safeText(arrival.lineName)}</span>
       </div>
       <div class="arrival-main">
         <strong>
-          ${safeText(item.statnNm || query)}역 ·
-          ${safeText(item.trainLineNm || item.bstatnNm || "행선지 정보 없음")}
+          ${safeText(arrival.stationName || query)}역 ·
+          ${safeText(item.trainLineNm || destination)}
         </strong>
         <span>${safeText(detail || "실시간 운행 정보")}</span>
       </div>
@@ -242,7 +308,7 @@ async function fetchAllArrivals() {
 
   showStatus(
     "도착정보를 불러오는 중입니다",
-    "서울시 실시간 도착정보 API의 전체 조회를 요청하고 있습니다.",
+    `${SEOUL_PROVIDER.name} 실시간 도착정보 API를 조회하고 있습니다.`,
     "⏳"
   );
 
@@ -265,7 +331,9 @@ async function fetchAllArrivals() {
 
     if (sequence !== requestSequence) return;
 
-    cachedArrivals = items;
+    // 서울시 API 응답을 공통 형식으로 변환합니다.
+    cachedArrivals = items.map(normalizeSeoulArrival);
+
     updateStationCatalog(items);
 
     if (currentStation) {
@@ -273,7 +341,7 @@ async function fetchAllArrivals() {
     } else {
       showStatus(
         "역 이름을 검색해 주세요",
-        `API 응답 ${items.length.toLocaleString("ko-KR")}건을 불러왔습니다. 검색창에서 역을 검색할 수 있습니다.`,
+        `서울시 API 응답 ${items.length.toLocaleString("ko-KR")}건을 불러왔습니다. 검색창에서 역을 검색할 수 있습니다.`,
         "🔎"
       );
     }
@@ -376,13 +444,15 @@ async function testSeoulApi() {
     "";
 
   if (!key) {
-    apiTestResult.textContent = "먼저 서울시 인증키를 입력하거나 저장해 주세요.";
+    apiTestResult.textContent =
+      "먼저 서울시 인증키를 입력하거나 저장해 주세요.";
     apiTestResult.dataset.state = "error";
     return;
   }
 
   apiTestButton.disabled = true;
-  apiTestResult.textContent = "서울시 전체 조회 API에 연결하고 있습니다...";
+  apiTestResult.textContent =
+    "서울시 전체 조회 API에 연결하고 있습니다...";
   apiTestResult.dataset.state = "";
 
   try {
