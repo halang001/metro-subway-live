@@ -426,11 +426,18 @@ $("#settings-open").addEventListener("click", () => {
 
 $("#save-key").addEventListener("click", () => {
   const key = apiKeyInput.value.trim();
+  const airportKey = airportApiKeyInput.value.trim();
 
   if (key) {
     localStorage.setItem(API_KEY_STORAGE, key);
   } else {
     localStorage.removeItem(API_KEY_STORAGE);
+  }
+
+  if (airportKey) {
+    localStorage.setItem(AIRPORT_API_KEY_STORAGE, airportKey);
+  } else {
+    localStorage.removeItem(AIRPORT_API_KEY_STORAGE);
   }
 
   settingsDialog.close();
